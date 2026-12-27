@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>♟ שחמט + מוד התשובות</title>
+<style>
+  :root {
+    --bg: #16181d; --card: #20232a; --border: #3a3f4a;
+    --text: #eceff4; --muted: #9aa2b1; --accent: #4c8dff;
+    --light: #eeeed2; --dark: #769656;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font: 15px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 20px 14px 40px;
+  }
+  header { text-align: center; margin-bottom: 18px; }
+  h1 { margin: 0 0 4px; font-size: 24px; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge {
+    display: inline-block; margin-top: 8px; padding: 3px 10px; border-radius: 99px;
+    background: #1e3a2b; border: 1px solid #2f6b49; color: #81c995; font-size: 12px;
+  }
+  .layout {
+    display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap;
+    justify-content: center; width: 100%; max-width: 900px;
+  }
+  .board-wrap { flex: 0 0 auto; }
+  #board {
+    display: grid; grid-template-columns: repeat(8, 1fr);
+    width: min(88vw, 480px); aspect-ratio: 1;
+    border: 6px solid #303540; border-radius: 8px; overflow: hidden;
+    box-shadow: 0 12px 32px rgba(0,0,0,.45); direction: ltr;
+    user-select: none;
+  }
+  .sq {
+    display: flex; align-items: center; justify-content: center;
+    position: relative; cursor: pointer; font-size: clamp(26px, 6vw, 42px); line-height: 1;
+  }
+  .sq.light { background: var(--light); }
+  .sq.dark { background: var(--dark); }
+  .sq .piece.w { color: #fff; text-shadow: 0 1px 2px #000, 0 0 1px #000; }
+  .sq .piece.b { color: #1b1b1b; text-shadow: 0 0 1px #fff; }
+  .sq.selected { outline: 3px solid #ffd54f; outline-offset: -3px; }
+  .sq.last { box-shadow: inset 0 0 0 3px rgba(255, 213, 79, .65); }
+  .sq.target::after {
+    content: ''; position: absolute; width: 26%; height: 26%; border-radius: 50%;
+    background: rgba(20, 20, 20, .32); pointer-events: none;
+  }
+  .sq.bad { animation: shake .3s; }
+  @keyframes shake { 25% { filter: brightness(1.6); } 75% { filter: brightness(.7); } }
+  .coord-r { position: absolute; top: 2px; right: 3px; font-size: 10px; font-weight: 700; opacity: .65; }
+  .coord-f { position: absolute; bottom: 2px; left: 3px; font-size: 10px; font-weight: 700; opacity: .65; }
+  .sq.light .coord-r, .sq.light .coord-f { color: #769656; }
+  .sq.dark .coord-r, .sq.dark .coord-f { color: #eeeed2; }
+
+  .panel {
+    flex: 1 1 280px; max-width: 340px; background: var(--card);
+    border: 1px solid var(--border); border-radius: 10px; padding: 14px;
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 17px; }
+  .puzzle-desc { color: var(--muted); font-size: 13px; margin: 0 0 10px; }
+  .puzzle-tabs { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .puzzle-tabs button {
+    padding: 4px 9px; border-radius: 6px; cursor: pointer; font: inherit; font-size: 12px;
+    background: #2a2f38; color: var(--muted); border: 1px solid var(--border);
+  }
+  .puzzle-tabs button.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  #status {
+    min-height: 44px; padding: 8px 10px; border-radius: 7px; margin-bottom: 10px;
+    background: #171a20; border: 1px solid var(--border); font-size: 13px;
+  }
+  #status.ok { color: #81c995; border-color: #2f6b49; }
+  #status.err { color: #ff8a8a; border-color: #7c3b3b; }
+  .moves { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 12px; min-height: 28px; }
+  .moves span {
+    background: #30343d; border: 1px solid #454a55; border-radius: 5px;
+    padding: 2px 8px; font: 13px ui-monospace, Consolas, monospace; direction: ltr;
+  }
+  .moves span.hidden { color: transparent; background: #262a32; }
+  .btns { display: flex; flex-wrap: wrap; gap: 7px; }
+  .btns button {
+    flex: 1 1 45%; padding: 8px 10px; border-radius: 7px; cursor: pointer; font: inherit;
+    border: 1px solid #5b6270; background: #333944; color: var(--text);
+  }
+  .btns button:hover { background: #414855; }
+  .btns button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+  .btns button.primary:hover { background: #3b7bf0; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>♟ שחמט — חידות עם מוד התשובות</h1>
+  <div class="sub">קישור אחד, בלי שום התקנה · לחץ על כלי לבן ולאחר מכן על המשבצת היעדה</div>
+  <div class="badge">✓ מוד "תשובות" פעיל</div>
+</header>
+
+<div class="layout">
+  <div class="board-wrap"><div id="board"></div></div>
+  <div class="panel">
+    <h2 id="p-title"></h2>
+    <p class="puzzle-desc" id="p-desc"></p>
+    <div class="puzzle-tabs" id="tabs"></div>
+    <div id="status">בחר מהלך לבן על הלוח, או לחץ "חשוף פתרון".</div>
+    <div class="moves" id="moves"></div>
+    <div class="btns">
+      <button class="primary" id="btn-reveal">חשוף פתרון</button>
+      <button id="btn-hint">רמז (מהלך אחד)</button>
+      <button id="btn-reset">אפס חידה</button>
+      <button id="btn-next">חידה הבאה →</button>
+    </div>
+    <div class="hint">הפתרון מוצג בסימון שחמטי (SAN). ניתן גם ללחוץ "חשוף פתרון" כדי לצפות במהלכים מתנגנים על הלוח.</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.2/chess.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  if (typeof Chess === 'undefined') {
+    document.getElementById('status').textContent =
+      'לא ניתן לטעון את מנוע השחמט (אין גישה ל־CDN). בדוק את החיבור לאינטרנט ורענן.';
+    return;
+  }
+
+  const PIECES = {
+    K:'♔', Q:'♕', R:'♖', B:'♗', N:'♘', P:'♙',
+    k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟'
+  };
+
+  const PUZZLES = [
+    {
+      title: 'מט בשורה האחורית',
+      desc: 'המלך השחור כלוא מאחורי הרגלים שלו. מצא את המסע המכריע.',
+      fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+      moves: ['d1d8']
+    },
+    {
+      title: 'מורשת פילידור (הקרבה כפולה)',
+      desc: 'הקרב את המלכה כדי לאטום את המלך השחור לחלוטין.',
+      fen: '5r1k/6pp/7N/8/8/1Q6/5PPP/6K1 w - - 0 1',
+      moves: ['b3g8', 'f8g8', 'h6f7']
+    },
+    {
+      title: 'מט המלומד',
+      desc: 'שני כלים מכוונים לאותה משבצת ליד המלך.',
+      fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+      moves: ['f3f7']
+    },
+    {
+      title: 'סולם הרחב',
+      desc: 'צריח אחד והמלך שלך מספיקים כדי לסגור את הפינה.',
+      fen: '7k/8/6K1/8/8/8/8/R7 w - - 0 1',
+      moves: ['a1a8']
+    },
+    {
+      title: 'מזלג מלכותי',
+      desc: 'מהלך אחד תוקף גם את המלך וגם את המלכה.',
+      fen: '3q3k/6pp/7N/8/8/8/5PPP/6K1 w - - 0 1',
+      moves: ['h6f7', 'h8g8', 'f7d8']
+    }
+  ];
+
+  let idx = 0, chess, solUci = [], solSan = [], step = 0;
+  let selected = null, lastMove = null, revealed = false, busy = false;
+  let revealVisible = false;
+
+  const $ = id => document.getElementById(id);
+
+  function uci(m) { return m.from + m.to + (m.promotion || ''); }
+
+  function computeSan(fen, moves) {
+    const c = new Chess(fen), out = [];
+    for (const u of moves) {
+      const mv = c.move({ from: u.slice(0,2), to: u.slice(2,4), promotion: u[4] || undefined });
+      out.push(mv.san);
+    }
+    return out;
+  }
+
+  function setStatus(text, kind = '') {
+    const el = $('status');
+    el.textContent = text;
+    el.className = kind;
+  }
+
+  function renderMoves() {
+    const box = $('moves');
+    box.innerHTML = '';
+    solSan.forEach((san, i) => {
+      const s = document.createElement('span');
+      s.textContent = (i % 2 === 0 ? Math.floor(i / 2) + 1 + '. ' : '') + san;
+      if (!revealVisible) s.classList.add('hidden');
+      box.appendChild(s);
+    });
+  }
+
+  function renderTabs() {
+    const box = $('tabs');
+    box.innerHTML = '';
+    PUZZLES.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.textContent = 'חידה ' + (i + 1);
+      b.className = i === idx ? 'active' : '';
+      b.onclick = () => load(i);
+      box.appendChild(b);
+    });
+  }
+
+  function renderBoard(badSq) {
+    const boardEl = $('board');
+    boardEl.innerHTML = '';
+    const b = chess.board();
+    for (let r = 0; r < 8; r++) {
+      for (let f = 0; f < 8; f++) {
+        const sq = 'abcdefgh'[f] + (8 - r);
+        const cell = document.createElement('div');
+        cell.className = 'sq ' + ((r + f) % 2 === 0 ? 'light' : 'dark');
+        cell.dataset.sq = sq;
+
+        if (r === 0) {
+          const c = document.createElement('span');
+          c.className = 'coord-r'; c.textContent = 8 - r;
+          cell.appendChild(c);
+        }
+        if (f === 0) {
+          const c = document.createElement('span');
+          c.className = 'coord-f'; c.textContent = 'abcdefgh'[f];
+          cell.appendChild(c);
+        }
+
+        const p = b[r][f];
+        if (p) {
+          const sp = document.createElement('span');
+          sp.className = 'piece ' + (p.color === 'w' ? 'w' : 'b');
+          sp.textContent = PIECES[p.type];
+          cell.appendChild(sp);
+        }
+        if (selected === sq) cell.classList.add('selected');
+        if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cell.classList.add('last');
+        if (badSq === sq) cell.classList.add('bad');
+        if (selected && chess.turn() === 'w') {
+          const legal = chess.moves({ square: selected, verbose: true });
+          if (legal.some(m => m.to === sq)) cell.classList.add('target');
+        }
+        cell.onclick = () => onSquare(sq);
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function onSquare(sq) {
+    if (busy || chess.turn() !== 'w') return;
+    const p = chess.get(sq);
+    if (selected && selected !== sq) {
+      const expected = solUci[step];
+      const from = selected, to = sq;
+      const tryMove = chess.move({ from, to, promotion: 'q' });
+      if (tryMove && uci(tryMove) === expected) {
+        lastMove = { from, to };
+        selected = null;
+        step++;
+        renderBoard();
+        renderMoves();
+        if (step >= solUci.length) {
+          setStatus('✅ פתרת את החידה! ' + (chess.in_checkmate() ? 'מט!' : 'זכית בכלי.'), 'ok');
+        } else {
+          setStatus('מצוין! עכשיו תור השחור — מבצע את התגובה…', 'ok');
+          playAuto();
+        }
+        return;
+      }
+      if (tryMove) chess.undo();
+      renderBoard(sq);
+      setStatus('זה לא המהלך הנכון. נסה שוב, או לחץ "חשוף פתרון".', 'err');
+      return;
+    }
+    if (p && p.color === 'w') {
+      selected = selected === sq ? null : sq;
+      renderBoard();
+      setStatus(selected ? 'בחר את המשבצת היעדה.' : 'בחר כלי לבן להזזה.');
+    } else {
+      selected = null;
+      renderBoard();
+    }
+  }
+
+  function playAuto() {
+    if (step >= solUci.length || busy) return;
+    busy = true;
+    const u = solUci[step];
+    setTimeout(() => {
+      const mv = chess.move({ from: u.slice(0,2), to: u.slice(2,4), promotion: u[4] || undefined });
+      if (mv) {
+        lastMove = { from: mv.from, to: mv.to };
+        step++;
+        renderBoard();
+        renderMoves();
+      }
+      busy = false;
+      if (step < solUci.length && chess.turn() === 'w') {
+        setTimeout(playAuto, 250);
+      } else {
+        setStatus('✅ ' + (chess.in_checkmate()
+          ? 'מט! זהו הפתרון המלא.'
+          : 'זהו הפתרון המלא — החידה הושלמה.'), 'ok');
+      }
+    }, 480);
+  }
+
+  function load(i) {
+    idx = i;
+    const p = PUZZLES[i];
+    chess = new Chess(p.fen);
+    solUci = p.moves.slice();
+    solSan = computeSan(p.fen, solUci);
+    step = 0; selected = null; lastMove = null;
+    revealed = false; revealVisible = false; busy = false;
+    $('p-title').textContent = 'חידה ' + (i + 1) + ': ' + p.title;
+    $('p-desc').textContent = p.desc;
+    renderTabs();
+    renderMoves();
+    renderBoard();
+    setStatus('בחר מהלך לבן על הלוח, או לחץ "חשוף פתרון".');
+  }
+
+  $('btn-reveal').onclick = () => {
+    if (busy) return;
+    if (step > 0) load(idx);
+    revealVisible = true;
+    revealed = true;
+    renderMoves();
+    setStatus('הפתרון נחשף — מנגן את המהלכים על הלוח…', 'ok');
+    playAuto();
+  };
+
+  $('btn-hint').onclick = () => {
+    if (step >= solUci.length) return;
+    setStatus('רמז: המהלך הבא הוא ' + solSan[step], 'ok');
+  };
+
+  $('btn-reset').onclick = () => load(idx);
+  $('btn-next').onclick = () => load((idx + 1) % PUZZLES.length);
+
+  load(0);
+})();
+</script>
+</body>
+</html>
